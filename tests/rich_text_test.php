@@ -1,8 +1,22 @@
 <?php
+if ($autoload = getenv('TADL_TEST_COMPOSER_AUTOLOAD')) {
+ require $autoload;
+ function caGetHTMLPurifier() {
+  $class = class_exists('HTMLPurifier_HTML5Config') ? HTMLPurifier_HTML5Config::class : HTMLPurifier_Config::class;
+  $config = $class::createDefault();
+  $config->set('Cache.DefinitionImpl', null);
+  $config->set('URI.DisableExternalResources', true);
+  $config->set('HTML.ForbiddenAttributes', ['title' => true]);
+  return new HTMLPurifier($config);
+ }
+}
 require dirname(__DIR__).'/helpers/rich_text.php';
 $html = '<p style="font-size:8px;color:white"><strong>Heading</strong> <a href="/public" style="text-decoration:none">Public link</a><span style="font-family:bad"> with <em>emphasis</em></span></p>';
 $out = tadlPresentationHTML($html);
 if (str_contains($out, 'style=') || !str_contains($out, '<a href="/public">Public link</a>') || !str_contains($out, '<strong>Heading</strong>') || !str_contains($out, '<em>emphasis</em>')) { throw new RuntimeException('Rich text must use theme presentation while retaining semantic text and links.'); }
+if ($autoload && str_contains(tadlPresentationHTML('<p title="Synthetic title">Public text</p>'), 'title=')) {
+ throw new RuntimeException('Rich text must preserve the native purifier restrictions.');
+}
 echo "Rich-text presentation passed.\n";
 
 foreach ([
