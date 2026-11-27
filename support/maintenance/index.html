@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Catalog maintenance | TADL Local History Collection</title>
+  <style>
+    :root {
+      --navy: #0b2f57;
+      --blue: #49688e;
+      --green: #4b810b;
+      --ink: #333333;
+      --border: #d7dfe7;
+      --background: #dfe8ec;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--background);
+      font: 1.125rem/1.6 "Open Sans", Arial, sans-serif;
+    }
+
+    .brand-band {
+      padding: 1.5rem 0;
+      color: #ffffff;
+      background: linear-gradient(110deg, var(--navy), var(--blue));
+      border-bottom: 0.25rem solid var(--green);
+    }
+
+    .page-width {
+      width: min(52rem, calc(100% - 2rem));
+      margin-inline: auto;
+    }
+
+    .library-name {
+      margin: 0;
+      font-family: "Merriweather Sans", "Open Sans", Arial, sans-serif;
+      font-size: 1.375rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .collection-name {
+      margin: 0.3rem 0 0;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .notice {
+      margin-block: clamp(2rem, 9vw, 5.5rem) 2rem;
+      padding: clamp(1.5rem, 6vw, 3.5rem);
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 0.25rem;
+      box-shadow: 0 14px 32px rgba(13, 49, 83, 0.1);
+    }
+
+    h1 {
+      max-width: 24ch;
+      margin: 0 0 1rem;
+      color: var(--navy);
+      font: 800 clamp(1.85rem, 5vw, 2.4rem)/1.2 "Merriweather Sans", "Open Sans", Arial, sans-serif;
+    }
+
+    .notice p {
+      max-width: 56ch;
+      margin: 0;
+    }
+
+    .notice p + p {
+      margin-top: 0.875rem;
+    }
+
+    @media print {
+      .brand-band { color: var(--navy); background: #ffffff; }
+      body { background: #ffffff; }
+      .notice { margin-block-start: 1.5rem; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="brand-band">
+    <div class="page-width">
+      <p class="library-name">Traverse Area District Library</p>
+      <p class="collection-name">Local History Collection</p>
+    </div>
+  </header>
+  <main class="page-width notice" aria-labelledby="maintenance-heading">
+    <h1 id="maintenance-heading">The catalog is undergoing maintenance</h1>
+    <p>Search and browse are temporarily unavailable. If you have a saved link to a record, you can try opening it directly.</p>
+    <p>Please try again later.</p>
+  </main>
+</body>
+</html>

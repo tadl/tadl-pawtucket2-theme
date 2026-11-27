@@ -76,3 +76,13 @@ php tests/theme_deploy_test.php
 bash -n support/deploy-theme.sh
 bash -n support/deploy-themes.sh
 ```
+
+## Maintenance response
+
+[Maintenance page](../support/maintenance/index.html) is a self-contained HTML
+response for a search and browse pause or a full catalog outage. Open the file
+directly to preview it. Install a copy where the maintenance handler can serve it
+without Pawtucket, then return the HTML with HTTP `503`, `Content-Type: text/html`
+and `Cache-Control: no-store`. The server controls which routes enter maintenance
+and whether to send `Retry-After`. The page keeps its own styles in one block for
+deployments that use a CSP style hash. Recalculate the hash after editing the CSS.
