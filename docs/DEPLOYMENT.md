@@ -80,7 +80,7 @@ bash -n support/deploy-themes.sh
 ## Maintenance response
 
 [Maintenance page](../support/maintenance/index.html) is a self-contained HTML
-response for a search and browse pause or a full catalog outage. Open the file
+response for a keyword search pause while Browse remains available. Open the file
 directly to preview it. Install a copy where the maintenance handler can serve it
 without Pawtucket, then return the HTML with HTTP `503`, `Content-Type: text/html`
 and `Cache-Control: no-store`. The server controls which routes enter maintenance

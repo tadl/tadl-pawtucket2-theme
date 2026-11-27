@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Catalog maintenance | TADL Local History Collection</title>
+  <title>Search maintenance | TADL Local History Collection</title>
   <style>
     :root {
       --navy: #0b2f57;
@@ -75,8 +75,25 @@
       margin: 0;
     }
 
-    .notice p + p {
-      margin-top: 0.875rem;
+    .browse-link {
+      display: inline-block;
+      min-height: 44px;
+      margin-top: 1.4rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.25rem;
+      color: #ffffff;
+      background: var(--navy);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .browse-link:hover {
+      background: var(--blue);
+    }
+
+    .browse-link:focus-visible {
+      outline: 3px solid var(--navy);
+      outline-offset: 3px;
     }
 
     @media print {
@@ -94,9 +111,9 @@
     </div>
   </header>
   <main class="page-width notice" aria-labelledby="maintenance-heading">
-    <h1 id="maintenance-heading">The catalog is undergoing maintenance</h1>
-    <p>Search and browse are temporarily unavailable. If you have a saved link to a record, you can try opening it directly.</p>
-    <p>Please try again later.</p>
+    <h1 id="maintenance-heading">Keyword search is temporarily unavailable</h1>
+    <p>We’re updating the catalog’s search index. Please try your search again later.</p>
+    <a class="browse-link" href="/Browse/objects/sort/Identifier/direction/asc">Browse the collection</a>
   </main>
 </body>
 </html>
