@@ -49,7 +49,8 @@ class FAQPurifier {
 	}
 }
 function caGetHTMLPurifier() {
-	$config = HTMLPurifier_Config::createDefault();
+	$configClass = class_exists('HTMLPurifier_HTML5Config') ? HTMLPurifier_HTML5Config::class : HTMLPurifier_Config::class;
+	$config = $configClass::createDefault();
 	$config->set('Cache.DefinitionImpl', null);
 	$config->set('URI.DisableExternalResources', true);
 	$config->set('HTML.ForbiddenAttributes', ['title' => true]);
@@ -109,5 +110,7 @@ if (class_exists('HTMLPurifier')) {
 	$html = $view->render();
 	checkFAQ(!str_contains($html, 'javascript:') && !str_contains($html, 'onclick') && !str_contains($html, '<iframe'), 'Real purifier must remove active content and unsafe links.');
 }
+$purifierMode = class_exists('HTMLPurifier_HTML5Config') ? 'real HTML5 purifier'
+	: (class_exists('HTMLPurifier') ? 'real HTMLPurifier' : 'synthetic purifier boundary');
 checkFAQ(str_contains(file_get_contents(dirname(__DIR__).'/views/Front/front_page_html.php'), "render('Front/faq_html.php')"), 'FAQ partial must be wired into the home page.');
-echo 'Home FAQ passed: '.$assertions.' assertions (synthetic ORM; '.(class_exists('HTMLPurifier') ? 'real HTMLPurifier' : 'synthetic purifier boundary').').'.PHP_EOL;
+echo 'Home FAQ passed: '.$assertions.' assertions (synthetic ORM; '.$purifierMode.').'.PHP_EOL;

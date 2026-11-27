@@ -17,7 +17,7 @@ function tadlHomeFAQGroups($request) {
 	$purifier = caGetHTMLPurifier();
 	// Keep native sanitization settings, but let the theme style saved rich text.
 	$forbiddenAttributes = $purifier->config->get('HTML.ForbiddenAttributes');
-	$answerConfig = HTMLPurifier_Config::inherit($purifier->config);
+	$answerConfig = $purifier->config::inherit($purifier->config);
 	$answerConfig->set('HTML.ForbiddenAttributes', array_replace((array)$forbiddenAttributes, ['style' => true]));
 	foreach ($entries as $entry) {
 		// Always public-only, even for staff; draft content never leaks to the home page.

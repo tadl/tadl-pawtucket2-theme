@@ -23,6 +23,12 @@ synthetic data. The optional `TADL_NATIVE_DETAIL_CONTROLLER` check in
 `tests/detail_view_count_test.php` compares the retained viewer callbacks with
 the target native controller while allowing their institution scope checks.
 
+The homepage FAQ inherits the native purifier configuration through its concrete
+class. Pawtucket 2.0.12 uses an HTML5 configuration that needs its own definitions.
+Set `TADL_TEST_COMPOSER_AUTOLOAD` to the target `vendor/autoload.php` when running
+`tests/home_faq_test.php` to verify answer formatting and sanitization with the
+target dependencies.
+
 ## 2026-11-09 object browse profiling follow-up
 
 Scalar and media revision streams serialize positional values in their explicit
