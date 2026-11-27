@@ -62,6 +62,6 @@ and it would also prevent the explicitly retained account operations.
 
 Standalone synthetic tests cover locked counter traps, original-file preservation,
 rejected catalogue edits, session CSRF, Site Page rendering and retained native
-access/navigation/media behavior. Optional native-reference checks compare retained
-controller tokens against Pawtucket 2.0.10. These tests do not establish a deployed
+access/navigation/media behavior. The optional Detail reference check compares
+retained viewer callbacks against the target Pawtucket release. These tests do not establish a deployed
 server's complete SQL trace or apply the separate native application changes.

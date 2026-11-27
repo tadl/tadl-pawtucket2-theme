@@ -1,7 +1,27 @@
 # TADL Pawtucket handoff
 
-Updated: 2026-11-09. This document carries the recent coding context to another
+Updated: 2026-11-27. This document carries the recent coding context to another
 Codex chat or workstation. Read it alongside `AGENTS.md` and current source.
+
+## 2026-11-27 Pawtucket 2.0.12 compatibility
+
+The Detail override enforces `allowDownloadForMetadataElements` against the
+exact File or Media element on its owning record. An omitted or empty list denies
+downloads. The owner, its bundle, native permissions and the institution scope
+still govern access. Attached representations, image conversions and collection
+finding aids retain their separate download policies. `DownloadVTT` requires a
+readable attached representation and an explicitly published transcript.
+
+Public annotation viewing is disabled in `conf/detail.conf`. Enable it only for
+detail types approved for public display. Comments and annotation editing remain
+in Providence. Sharing follows `enableShare`, and record-summary exports continue
+to return HTTP 410. Verify these policies through the installed theme controllers
+when changing Pawtucket, since they run before the native controllers.
+
+`tests/media_readonly_test.php` covers the download and publication controls with
+synthetic data. The optional `TADL_NATIVE_DETAIL_CONTROLLER` check in
+`tests/detail_view_count_test.php` compares the retained viewer callbacks with
+the target native controller while allowing their institution scope checks.
 
 ## 2026-11-09 object browse profiling follow-up
 
@@ -117,9 +137,8 @@ moved or unpublished material on later requests. A bounded native CLI probe
 confirmed the intrinsic filter is applied before the actual metadata sorter;
 this is separate from full HTTP/browser performance verification.
 `catalogue_scope_gallery_test.php` dispatches actual gallery cover/info/media
-actions with mixed synthetic sets. `detail_view_count_test.php` now also verifies
-enabled scope, direct denial and cached navigation while retaining its optional
-`TADL_NATIVE_DETAIL_CONTROLLER` token-parity check. Read-only checks against the
+actions with mixed synthetic sets. `detail_view_count_test.php` also verifies
+enabled scope, direct denial and cached navigation. Read-only checks against the
 installed native parser/template implementation also passed. Source changes do
 not deploy the theme or alter publication settings.
 
@@ -346,8 +365,8 @@ this task. The unused core proposal remains in the workspace patch catalogue.
 See [the database-write audit](READ_ONLY_CATALOGUE.md) for the source findings.
 
 Set `TADL_NATIVE_DETAIL_CONTROLLER` to the native `app/controllers/DetailController.php`
-path when running `tests/detail_view_count_test.php` to check retained PHP-token
-parity after accounting for the documented removed writes/mutation methods.
+path when running `tests/detail_view_count_test.php` to compare the retained
+viewer callbacks after accounting for the institution scope checks.
 `TADL_NATIVE_DEFAULT_CONTROLLER` provides the corresponding optional Site Page
 comparison. Standalone clones need neither reference checkout.
 

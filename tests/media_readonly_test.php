@@ -6,17 +6,20 @@ set_error_handler(static function ($severity, $message, $file, $line) {
 	throw new ErrorException($message, 0, $severity, $file, $line);
 });
 define('pString', 1); define('pInteger', 2);
+define('__CA_ACL_READONLY_ACCESS__', 1);
 $checks = 0;
 function mediaReadCheck($condition, $message) {
 	$GLOBALS['checks']++;
 	if (!$condition) { throw new RuntimeException($message); }
 }
 class MediaReadConfig {
+	public static array $details = [];
 	function get($name) { return null; }
-	function getAssoc($name) { return ['objects' => ['table' => 'ca_objects']]; }
+	function getAssoc($name) { return ['objects' => ['table' => 'ca_objects', 'options' => self::$details]]; }
 }
 class MediaReadRequest {
 	public $config;
+	public $user = null;
 	public $allowed = true, $versions = ['original'];
 	function __construct(public array $params, public bool $loggedIn) { $this->config = new MediaReadConfig(); }
 	function isLoggedIn() { return $this->loggedIn; }
@@ -41,11 +44,17 @@ class Downloadlog {
 }
 class ca_objects {
 	static public $children = [], $access = 1;
+	static public bool $bundleReadable = true, $deleted = false;
 	function __construct(public $id = null) {}
 	function load($id) { $this->id = $id; return true; }
 	function isLoaded() { return (bool)$this->id; }
 	function getPrimaryKey() { return $this->id; }
-	function get($field, $options = []) { return ['access' => self::$access, 'idno' => 'SYN-'.$this->id, 'ca_objects.children.object_id' => self::$children][$field] ?? null; }
+	function get($field, $options = []) { return ['access' => self::$access, 'deleted' => self::$deleted, 'idno' => 'SYN-'.$this->id, 'ca_objects.children.object_id' => self::$children][$field] ?? null; }
+	function tableName() { return 'ca_objects'; }
+	function getTypeID() { return 10; }
+	function hasField($field) { return in_array($field, ['access', 'deleted'], true); }
+	function isReadable($request, $bundle = null) { return self::$bundleReadable; }
+	function checkACLAccessForUser($user) { return $GLOBALS['aclGranted'] ? 1 : 0; }
 	function getRepresentations($versions, $sizes, $options) {
 		mediaReadCheck($versions === ['original'] && $options === ['checkAccess' => [1]], 'ZIP must preserve native version/access selection.');
 		$id = $this->id + 100;
@@ -55,8 +64,17 @@ class ca_objects {
 }
 class ca_object_representations {
 	static public $access = 1;
+	static public string $transcript = 'yes';
 	function __construct(public $id) {}
-	function get($name) { return $name === 'access' ? self::$access : null; }
+	function get($name, $options = []) { return ['access' => self::$access, 'ca_objects.object_id' => [42], 'ca_object_representations.show_transcript' => self::$transcript][$name] ?? null; }
+	function tableName() { return 'ca_object_representations'; }
+	function getPrimaryKey() { return $this->id; }
+	function hasField($field) { return in_array($field, ['access', 'deleted'], true); }
+	function isReadable($request, $bundle = null) { return true; }
+	function checkACLAccessForUser($user) { return $GLOBALS['aclGranted'] ? 1 : 0; }
+	function getCaptionFileList() { return [['path' => $GLOBALS['mediaReadDirectory'].'/caption.vtt']]; }
+	function getAnnotations($options = []) { return []; }
+	function getMediaScale($field) { return null; }
 	function getMediaPath($field, $version) { return $GLOBALS['mediaReadDirectory'].'/original-'.$this->id.'.pdf'; }
 	function getMediaVersions($field) { return ['original']; }
 	function getMediaInfo($field, $version = null, $key = null) {
@@ -64,7 +82,32 @@ class ca_object_representations {
 		return ['EXTENSION' => 'pdf', 'ORIGINAL_FILENAME' => 'synthetic.pdf'];
 	}
 }
-class Datamodel { static function getInstance($table, $cached = false) { return new $table(); } }
+class ca_attribute_values {
+	function __construct(private int $id) {}
+	function getPrimaryKey() { return in_array($this->id, [21, 22], true) ? $this->id : null; }
+	function get($field) { return ['attribute_id' => 14, 'element_id' => $this->id, 'value_longtext2' => 'synthetic.pdf'][$field] ?? null; }
+	function useBlobAsFileField($wrap) {}
+	function useBlobAsMediaField($wrap) {}
+	function getMediaVersions($field) { return ['original']; }
+	function getMediaPath($field, $version) { return $this->getFilePath($field); }
+	function getFilePath($field) { return $GLOBALS['mediaReadDirectory'].'/original-142.pdf'; }
+}
+class ca_attributes {
+	function __construct(private int $id) {}
+	function getPrimaryKey() { return $this->id; }
+	function get($field) { return ['table_num' => 57, 'row_id' => 42, 'element_id' => 20][$field] ?? null; }
+}
+class ca_metadata_elements {
+	function __construct(private int $id) {}
+	function get($field) {
+		return ['element_code' => [20 => 'attachment', 21 => 'file', 22 => 'media'][$this->id],
+			'datatype' => [20 => 0, 21 => 15, 22 => 16][$this->id]][$field] ?? null;
+	}
+}
+class Datamodel {
+	static function getInstance($table, $cached = false) { return new $table(); }
+	static function getTableName($number) { return $number === 57 ? 'ca_objects' : null; }
+}
 class ApplicationPluginManager {
 	function hookDetailDownloadMediaObjectIDs($ids) { return $ids; }
 	function hookDetailDownloadMediaFilePaths($paths) { return $paths; }
@@ -74,6 +117,8 @@ class ZipStream {
 	function addFile($path, $name) { mediaReadCheck(is_readable($path), 'ZIP source must remain readable.'); $this->files[$path] = $name; }
 }
 function caGetDetailConfig() { return new MediaReadConfig(); }
+function caGetDetailForType($table, $type = null) { return $table === 'ca_objects' ? 'objects' : null; }
+function caACLIsEnabled($record, $options) { return $GLOBALS['aclEnabled']; }
 function caSetPageCSSClasses($classes) {}
 function caGetOption($names, $options, $default = null) { return $default; }
 function caObjectsDisplayDownloadLink($request) { return $request->allowed; }
@@ -88,6 +133,15 @@ function caEmbedMediaMetadataIntoFile($representation, $version) {
 	return $path;
 }
 function _t($message) { return $message; }
+function mediaReadRejects($controller, $method, $message) {
+	try {
+		$controller->$method();
+	} catch (TadlPublicNotFoundException $error) {
+		mediaReadCheck($controller->rendered === null, $message);
+		return;
+	}
+	throw new RuntimeException($message);
+}
 
 $mediaReadDirectory = sys_get_temp_dir().'/tadl-media-readonly-'.bin2hex(random_bytes(8));
 $nativeFiles = ['lib/BaseSearchController.php','lib/MediaContentLocationIndexer.php','lib/Media/MediaViewerManager.php','lib/ApplicationPluginManager.php','controllers/FindController.php','helpers/printHelpers.php','helpers/exportHelpers.php','lib/Parsers/ZipStream.php'];
@@ -102,6 +156,8 @@ function mediaReadController($loggedIn, $extra = []) {
 	$response = new MediaReadResponse(); return new DetailController($request, $response);
 }
 try {
+	$aclEnabled = false;
+	$aclGranted = false;
 	foreach ([142, 143] as $id) { file_put_contents($mediaReadDirectory.'/original-'.$id.'.pdf', '%PDF-1.4 Synthetic original '.$id); }
 	$hashes = [];
 	foreach ([142, 143] as $id) { $hashes[$id] = hash_file('sha256', $mediaReadDirectory.'/original-'.$id.'.pdf'); }
@@ -134,7 +190,42 @@ try {
 		}
 		ca_objects::$access = ca_object_representations::$access = 1;
 	}
-	echo "Media read-only paths passed: {$checks} assertions (anonymous/staff downloads, ZIP/single files, original preservation, permissions and no database logger).\n";
+	foreach (['DownloadAttributeFile' => [21, 'file'], 'DownloadAttributeMedia' => [22, 'media']] as $method => [$value, $element]) {
+		MediaReadConfig::$details = [];
+		$with_value = ['value_id' => $value];
+		mediaReadRejects(mediaReadController(false, $with_value), $method, 'Metadata downloads start disabled.');
+		MediaReadConfig::$details['allowDownloadForMetadataElements'] = [$element];
+		$controller = mediaReadController(false, $with_value);
+		$controller->$method();
+		mediaReadCheck($controller->rendered === 'bundles/download_file_binary.php' && $controller->view->getVar('archive_name') === 'synthetic.pdf', 'An approved readable field keeps its download.');
+		ca_objects::$bundleReadable = false;
+		mediaReadRejects(mediaReadController(false, $with_value), $method, 'Metadata downloads respect bundle permissions.');
+		ca_objects::$bundleReadable = true;
+		ca_objects::$deleted = true;
+		mediaReadRejects(mediaReadController(false, $with_value), $method, 'Deleted records have no downloadable metadata.');
+		ca_objects::$deleted = false;
+		$aclEnabled = true;
+		mediaReadRejects(mediaReadController(false, $with_value), $method, 'Metadata downloads respect Pawtucket item ACLs.');
+		$aclEnabled = false;
+	}
+	foreach (['ShareForm', 'SendShare'] as $method) {
+		mediaReadRejects(mediaReadController(false, ['tablename' => 'ca_objects', 'item_id' => 42]), $method, 'Sharing stays disabled.');
+	}
+	foreach (['GetAnnotations', 'GetTimebasedRepresentationAnnotationList'] as $method) {
+		MediaReadConfig::$details = [];
+		mediaReadRejects(mediaReadController(false), $method, 'Public annotations start disabled.');
+		MediaReadConfig::$details['enableAnnotations'] = true;
+		$controller = mediaReadController(false);
+		$controller->$method();
+		mediaReadCheck($controller->rendered !== null, 'Public annotation views can be enabled.');
+	}
+	file_put_contents($mediaReadDirectory.'/caption.vtt', "WEBVTT\n");
+	$controller = mediaReadController(false);
+	$controller->DownloadVTT();
+	mediaReadCheck($controller->view->getVar('archive_name') === 'transcript.vtt', 'A published transcript keeps its download.');
+	ca_object_representations::$transcript = 'no';
+	mediaReadRejects(mediaReadController(false), 'DownloadVTT', 'Download requires an explicitly published transcript.');
+	echo "Media read-only paths passed: {$checks} assertions (representation and metadata downloads, annotations, transcripts, and publication controls).\n";
 } finally {
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($mediaReadDirectory, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
 	foreach ($files as $file) { $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname()); }

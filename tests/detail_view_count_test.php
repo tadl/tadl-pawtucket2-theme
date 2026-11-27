@@ -156,55 +156,25 @@ function detailViewDispatch($type, $tracking, $loggedIn = false, $root = '') {
 	return [$controller, $response];
 }
 try {
-	// Optional native parity checks all retained catalogue/media paths. The only
-	// permitted changes remove usage writes, reject mutation/summary-export actions,
-	// avoid deleting original media during ZIP cleanup, and add catalogue scope gates.
+	// Compare unchanged media callbacks to native source, excluding theme scope checks.
+	// Other controller behavior is covered below and in media_readonly_test.php.
 	if ($reference = getenv('TADL_NATIVE_DETAIL_CONTROLLER')) {
 		detailViewCheck(is_file($reference) && is_readable($reference), 'Native parity reference must be a readable source file.');
 		$native = file_get_contents($reference);
-		foreach (["require_once(__CA_LIB_DIR__.'/Logging/Downloadlog.php');", '$t_subject->registerItemView();', 'if ($vs_path) { unlink($vs_path); }'] as $removed) {
-			$native = str_replace($removed, '', $native, $count);
-			detailViewCheck($count === 1, 'Native parity must remove exactly one known usage/unsafe-cleanup operation.');
-		}
-		$native = str_replace('$t_download_log = new Downloadlog();', '', $native, $count);
-		detailViewCheck($count === 2, 'Native parity must remove both download logger instances.');
-		$native = preg_replace('/\\$t_download_log->log\\(array\\(.*?\\)\\);/s', '', $native, -1, $count);
-		detailViewCheck($count === 2, 'Native parity must remove both download log writes.');
-		$native = str_replace("\$vals = ['idno' => \$vs_idno_proc];", "\$vals = ['idno' => \$t_instance->get('idno')];", $native, $count);
-		detailViewCheck($count === 1, 'Native parity fixes the native undefined filename variable.');
-		$native = preg_replace('/\n\t\t\$ps_view = \$this->request->getParameter\(\'view\', pString\);\n\t\tif\(\$ps_view === \'pdf\'\) \{.*?\n\t\t\}[ \t]*\n/s', '', $native, -1, $count);
-		detailViewCheck($count === 1, 'Native parity removes only the retired arbitrary-field PDF summary branch.');
-		$theme_source = preg_replace('/\n\t\tif \(\$this->request->getParameter\(\'view\', pString\) === \'pdf\'\) \{.*?\n\t\t\}[ \t]*\n/s', '', file_get_contents($theme.'/controllers/DetailController.php'), -1, $count);
-		detailViewCheck($count === 1, 'Native parity permits exactly one early PDF-summary rejection.');
-		$theme_source = str_replace("require_once(__DIR__.'/../helpers/catalogue_scope.php');", '', $theme_source, $count);
-		detailViewCheck($count === 1, 'Native parity permits one shared scope helper.');
-		$theme_source = preg_replace('/\n\t\tif \(tadlCatalogueRootCode\(\$this->request\) !== \'\'(?: && [^\n]*)?\) \{.*?\n\t\t\}/s', '', $theme_source, -1, $count);
-		detailViewCheck($count === 4, 'Native parity permits only the four explicit constructor/context/sidecar scope blocks.');
-		$theme_source = preg_replace('/^\t\ttadlRequireCatalogueRecord\([^\n]*\);\n/m', '', $theme_source);
-		$theme_source = str_replace("\t\t\$va_child_ids = tadlCatalogueIDs(\$this->request, 'ca_objects', \$va_child_ids);\n", '', $theme_source, $count);
-		detailViewCheck($count === 1, 'Native parity permits one bulk-download scope filter.');
-		$theme_source = str_replace("tadlCatalogueIDs(\$this->request, \$pt_subject->tableName(), (array)\$o_context->getResultList())", '$o_context->getResultList()', $theme_source, $count);
-		detailViewCheck($count === 1, 'Native parity permits one media-navigation scope filter.');
-		$tokens = static function ($source) {
-			$tokens = token_get_all($source); $values = [];
-			$mutation = false; $function = false; $depth = 0;
-			foreach ($tokens as $token) {
-				if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) { continue; }
-				if ($depth) {
-					if ($token === '{') { $depth++; }
-					elseif ($token === '}' && --$depth === 0) { $values[] = '}'; $mutation = false; }
-					continue;
-				}
-				if (is_array($token) && $token[0] === T_FUNCTION) { $function = true; }
-				elseif ($function && is_array($token) && $token[0] === T_STRING) {
-					$mutation = in_array($token[1], ['CommentForm', 'SaveCommentTagging', 'SaveAnnotations'], true); $function = false;
-				}
-				$values[] = is_array($token) ? [$token[0], $token[1]] : $token;
-				if ($mutation && $token === '{') { $depth = 1; }
+		$theme_source = file_get_contents($theme.'/controllers/DetailController.php');
+		$extract = static function ($source, $method) {
+			$pattern = '/^\tpublic function '.preg_quote($method, '/').'\([^\r\n]*\) \{\R.*?^\t\}/ms';
+			detailViewCheck((bool)preg_match($pattern, $source, $match), 'Required callback is missing: '.$method);
+			$body = preg_replace('/^\t\ttadlRequireCatalogueRecord\([^\r\n]*\);\R/m', '', $match[0]);
+			$tokens = [];
+			foreach (token_get_all('<?php '.$body) as $token) {
+				if (!is_array($token) || $token[0] !== T_WHITESPACE) { $tokens[] = is_array($token) ? $token[1] : $token; }
 			}
-			return $values;
+			return $tokens;
 		};
-		detailViewCheck($tokens($theme_source) === $tokens($native), 'Retained native detail/viewer/download logic must stay intact.');
+		foreach (['GetMediaInline', 'GetMediaData', 'SearchMediaData', 'MediaDataAutocomplete'] as $method) {
+			detailViewCheck($extract($theme_source, $method) === $extract($native, $method), 'Retained media callback must match native: '.$method);
+		}
 	}
 	foreach (['objects','collections','entities','places'] as $type) {
 		foreach ([null, 0, '0', 1, '1'] as $setting) {
