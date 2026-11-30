@@ -40,7 +40,6 @@
 	$va_comments = $this->getVar("comments");
 	$vn_comments_enabled = 	$this->getVar("commentsEnabled");
 	$vn_share_enabled = 	$this->getVar("shareEnabled");
-	$vn_pdf_enabled = 		$this->getVar("pdfEnabled");
 
 	# --- get collections configuration
 	$o_collections_config = caGetCollectionsConfig();
@@ -139,7 +138,7 @@
 						$details_url = caNavUrl($this->request, '', 'Detail', 'collections/'.(int)$t_item->getPrimaryKey(), $details_params);
 						print '<p class="tadl-collection-details-link"><a href="'.htmlspecialchars($details_url, ENT_QUOTES, 'UTF-8').'">'.htmlspecialchars(_t('About this collection'), ENT_QUOTES, 'UTF-8').'</a></p>';
 					}
-					if ($vn_pdf_enabled && $collection_ancestry) {
+					if ($collection_ancestry && Configuration::load(__DIR__.'/../../conf/finding_aid.conf')->get('enabled')) {
 						$finding_aid_root = reset($collection_ancestry);
 						$finding_aid_id = (int)$finding_aid_root->getPrimaryKey();
 						$finding_aid_view_url = caNavUrl($this->request, '', 'CollectionFindingAid', 'View', ['collection_id' => $finding_aid_id]);

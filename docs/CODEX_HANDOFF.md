@@ -1,7 +1,14 @@
 # TADL Pawtucket handoff
 
-Updated: 2026-11-27. This document carries the recent coding context to another
+Updated: 2026-11-30. This document carries the recent coding context to another
 Codex chat or workstation. Read it alongside `AGENTS.md` and current source.
+
+## 2026-11-30 Collection finding aid link
+
+Public collection pages show **View finding aid** when `conf/finding_aid.conf`
+enables finding aids and the collection has readable ancestry. Record-summary
+PDF exports remain disabled and return HTTP 410. `tests/collection_detail_scripts_test.php`
+covers the link with generic PDFs disabled and with finding aids disabled.
 
 ## 2026-11-27 Pawtucket 2.0.12 compatibility
 

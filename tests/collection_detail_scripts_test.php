@@ -16,6 +16,7 @@ $GLOBALS['detailScriptAssertions'] = 0;
 $GLOBALS['detailScriptMode'] = 'only';
 $GLOBALS['detailScriptShowHierarchy'] = true;
 $GLOBALS['detailScriptHasChildren'] = true;
+$GLOBALS['detailScriptFindingAidEnabled'] = true;
 $GLOBALS['detailScriptIcon'] = "<span class='caIcon' data-state=\"loading\" data-note=\"collector's </script> <>& \\ \u{2028}\u{2029}\"></span>";
 $GLOBALS['detailScriptLoading'] = "Loading collector's \"quoted\" media \\ & < > \u{2028}\u{2029}";
 
@@ -53,7 +54,20 @@ class DetailScriptRequest {
 }
 class DetailScriptConfig {
     public function getAssoc($name) { return ['objects' => ['sortBy' => ['Identifier' => 'idno', 'Title' => 'name']]]; }
-	public function get($name) { return $name === 'landing_page_collection_type' ? 'collection' : ($name === 'do_not_display_collection_browser' && !$GLOBALS['detailScriptShowHierarchy']); }
+	public function get($name) {
+		return match ($name) {
+			'landing_page_collection_type' => 'collection',
+			'do_not_display_collection_browser' => !$GLOBALS['detailScriptShowHierarchy'],
+			'enabled' => $GLOBALS['detailScriptFindingAidEnabled'],
+			default => false,
+		};
+	}
+}
+class Configuration {
+	public static function load($path) {
+		checkDetailScripts(realpath($path) === dirname(__DIR__).'/conf/finding_aid.conf', 'Expected the dedicated finding-aid configuration.');
+		return new DetailScriptConfig();
+	}
 }
 class DetailScriptItem {
 	private array $values;
@@ -122,7 +136,7 @@ class DetailScriptView {
 	public function __construct($objectCount, array $templates = [], array $params = [], $id = 42, $type = 'collection') {
 		$GLOBALS['detailScriptExpectedCollection'] = $id;
 		$this->request = new DetailScriptRequest($params);
-		$this->values = array('item' => new DetailScriptItem($objectCount, $templates, $id, $type), 'comments' => array(), 'pdfEnabled' => true,
+		$this->values = array('item' => new DetailScriptItem($objectCount, $templates, $id, $type), 'comments' => array(), 'pdfEnabled' => false,
 			'resultsLink' => '<a href="/synthetic/results">Back</a>');
 		// Use the shipped native labels so browser checks exercise the actual arrows.
 		$detailConfig = file_get_contents(dirname(__DIR__).'/conf/detail.conf');
@@ -176,7 +190,12 @@ checkDetailScripts($sticky_params['collection_view'] === 'hierarchy' && $sticky_
 $finding_document = new DOMDocument(); $finding_document->loadHTML($html, LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
 $finding_xpath = new DOMXPath($finding_document);
 $finding_view = $finding_xpath->query('//div[@class="exportCollection"]/a[contains(@href,"/CollectionFindingAid/View/")]')->item(0);
-checkDetailScripts($finding_xpath->query('//div[@class="exportCollection"]/a')->length === 1 && $finding_view && trim($finding_view->textContent) === 'View finding aid (PDF)', 'The collection page must offer one descriptive View finding aid link, with downloading available inside the viewer.');
+checkDetailScripts($finding_xpath->query('//div[@class="exportCollection"]/a')->length === 1 && $finding_view && trim($finding_view->textContent) === 'View finding aid (PDF)', 'The collection page must show one finding-aid link when generic PDF exports are disabled.');
+$GLOBALS['detailScriptFindingAidEnabled'] = false;
+$disabled_aid_view = new DetailScriptView(0);
+$disabled_aid_view->setVar('pdfEnabled', true);
+checkDetailScripts(!str_contains($disabled_aid_view->render('ca_collections'), 'CollectionFindingAid/'), 'Disabling finding aids must hide the finding-aid links regardless of the generic PDF setting.');
+$GLOBALS['detailScriptFindingAidEnabled'] = true;
 checkDetailScripts($finding_view && str_contains($finding_view->getAttribute('href'), '/collection_id/42') && !$finding_view->hasAttribute('target') && $finding_view->getAttribute('aria-haspopup') === 'dialog' && $finding_view->getAttribute('aria-controls') === 'caMediaPanel', 'View must open the existing document dialog and retain a direct PDF fallback.');
 checkDetailScripts($finding_view->getAttribute('rel') === 'nofollow' && $finding_xpath->query('.//span[contains(@class,"glyphicon")]', $finding_view)->length === 0, 'View must remain a text link with descriptive link text and crawler directives.');
 checkDetailScripts($finding_view->getAttribute('data-finding-aid-viewer') === '/synthetic/CollectionFindingAid/Viewer/collection_id/42' && str_contains($finding_view->getAttribute('onclick'), 'caMediaPanel.showPanel('), 'The viewer dialog must use the selected finding-aid endpoint.');
