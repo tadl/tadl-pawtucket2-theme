@@ -1,7 +1,20 @@
 # TADL Pawtucket handoff
 
-Updated: 2026-11-30. This document carries the recent coding context to another
+Updated: 2026-12-02. This document carries the recent coding context to another
 Codex chat or workstation. Read it alongside `AGENTS.md` and current source.
+
+## 2026-12-02 Contact Turnstile
+
+`localhistory.tadl.org` serves Contact and Item Inquiry. `archives.tadl.org`
+redirects before the form loads. The operator removed the redirect hostname from
+the Cloudflare widget. The private Pawtucket `__TADL_TURNSTILE_HOSTNAMES__`
+allowlist should contain only `localhistory.tadl.org`; see [Contact setup](CONTACT_FORM.md).
+The deployed verifier reached Siteverify and rejected a dummy token with the
+configured secret. The access logs checked for November 25 through December 2
+contained no Contact submissions. A live anonymous test send remains an operator
+check. The source reads the opaque token directly from the POST body so query
+parameters cannot override it and malformed inputs follow the normal verification
+error path. Keep private setup values out of the theme repository.
 
 ## 2026-11-30 Collection finding aid link
 
@@ -2409,9 +2422,8 @@ enabled. `helpers/contact_turnstile.php` adds contact-only Cloudflare Turnstile
 support, enabled by server-local `__TADL_TURNSTILE_SITE_KEY__`,
 `__TADL_TURNSTILE_SECRET_KEY__` and `__TADL_TURNSTILE_HOSTNAMES__` constants in
 private `setup.php`. See [Contact form setup](CONTACT_FORM.md) for widget creation,
-two-host configuration, secret storage, rollback and operator checks. The intended
-production hostnames are `archives.tadl.org` and `localhistory.tadl.org`; the latter
-is a planned alias, not a verified current DNS destination.
+hostname configuration, secret storage, rollback and operator checks. The initial
+two-host plan predates the redirect from `archives.tadl.org` to `localhistory.tadl.org`.
 
 With keys present, Turnstile replaces math and contact reCAPTCHA, retains the
 signed-in exemption and verifies anonymous submissions after CSRF/field validation.

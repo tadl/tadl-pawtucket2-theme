@@ -43,6 +43,9 @@ define('__TADL_TURNSTILE_HOSTNAMES__', [
 
 Replace the sample hostnames with the same hostnames allowed in Cloudflare. Do not
 commit real keys, copy the secret into a theme file, or expose it in browser HTML.
+For TADL, use `['localhistory.tadl.org']`. `archives.tadl.org` redirects to that
+hostname before the form loads. Update the dashboard and the private allowlist
+when the hostname serving the form changes.
 The existing `setup.php` is outside the theme deployment and remains readable by
 the web process under the installation's existing permission policy. A shell-only
 environment variable is not required. Check syntax without printing its contents:
@@ -69,13 +72,14 @@ CAPTCHA exemption. The widget uses flexible width, keyboard-accessible Cloudflar
 controls, automatic retry and token refresh. It submits the native
 `cf-turnstile-response` field along with the form. No custom JavaScript is needed.
 
-The server checks POST, session-backed CSRF and required/email fields, then verifies the
-token against Cloudflare's fixed HTTPS Siteverify endpoint. It requires HTTP 200,
-boolean success, action `contact` and a hostname in the explicit allowlist. Missing,
-expired, replayed or rejected tokens, incorrect host/action, malformed responses,
-TLS/network failures and an eight-second request timeout prevent mail. Form values
-remain available on retry, with a fresh widget. The browser and server must be able
-to reach `challenges.cloudflare.com`; a restrictive CSP must permit Cloudflare's
+The server checks POST, session-backed CSRF and required/email fields, then sends
+the token from the POST body to Cloudflare's fixed HTTPS Siteverify endpoint. It
+requires HTTP 200, boolean success, action `contact` and a hostname in the explicit
+allowlist. Missing or malformed tokens, Cloudflare rejections (including
+`timeout-or-duplicate`), incorrect host/action, malformed responses, TLS/network
+failures and an eight-second request timeout prevent mail. Form values remain
+available on retry, with a fresh widget. The browser and server must be able to
+reach `challenges.cloudflare.com`. A restrictive CSP must permit Cloudflare's
 [required script/frame sources](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
 The theme's `conf/headers.conf` merges native security headers and replaces the
 modern and legacy script policies with the native source list plus the exact
@@ -113,7 +117,8 @@ After deployment and configuration:
 - Open Contact anonymously on each hostname once it serves this installation.
   Confirm the widget replaces the math question and fits phone and desktop widths.
 - Perform an operator-authorized test send; check delivery, named Reply-To and the
-  distinct subject. A browser widget alone is not proof of server verification.
+  distinct subject. The browser can complete a challenge without a Siteverify
+  call. Siteverify runs when a valid anonymous form is submitted.
 - Confirm missing/rejected verification does not send, preserves the message and
   lets the visitor retry. Confirm signed-in forms do not show a challenge.
 - Check widget analytics in Cloudflare after real use. Do not copy real submissions,

@@ -34,14 +34,19 @@ class ContactConfig {
 }
 class ContactRequest {
 	public ContactConfig $config;
-	function __construct(public array $params, public string $method='POST', public bool $loggedIn=false) {
+	function __construct(public array $params, public string $method='POST', public bool $loggedIn=false, public array $query=[]) {
 		$this->config = new ContactConfig(['ca_admin_email'=>'sender@example.org','app_display_name'=>'Synthetic Archive','page_title_delimiter'=>' | ','site_host'=>'https://archive.example.org']);
 	}
 	function getRequestMethod() { return $this->method; }
 	function getSessionID() { return 'synthetic-contact-session'; }
-	function getParameters($sources) { contactCheck($sources === ['POST'], 'CSRF must read the POST body only.'); return $this->params; }
+	function getParameters($sources) { contactCheck($sources === ['POST'], 'Contact tokens must read the POST body only.'); return $this->params; }
 	function isLoggedIn() { return $this->loggedIn; }
-	function getParameter($key, $type, $method=null, $options=[]) { return is_string($this->params[$key] ?? '') ? ($this->params[$key] ?? '') : ''; }
+	function getParameter($key, $type, $method=null, $options=[]) {
+		$value = $method === 'POST' ? null : ($this->query[$key] ?? null);
+		$value ??= $this->params[$key] ?? '';
+		if ($type === pString && is_array($value)) { throw new RuntimeException('Pawtucket rejects arrays in string parameters.'); }
+		return is_string($value) ? $value : '';
+	}
 	function getViewsDirectoryPath() { return dirname(__DIR__).'/views'; }
 }
 class ContactResponse {
@@ -71,8 +76,13 @@ register_shutdown_function(static function () use ($directory) { unlink($directo
 require dirname(__DIR__).'/controllers/ContactController.php';
 class ContactTurnstileFixture extends TadlContactTurnstile {
 	public int $calls = 0;
+	public ?string $lastToken = null;
 	public ?array $response = ['status'=>200, 'body'=>'{"success":true,"hostname":"archive.example.org","action":"contact"}'];
-	protected function requestVerification(string $token): ?array { $this->calls++; return $this->response; }
+	protected function requestVerification(string $token): ?array {
+		$this->calls++;
+		$this->lastToken = $token;
+		return $this->response;
+	}
 }
 class ContactControllerFixture extends ContactController {
 	function setTurnstile(TadlContactTurnstile $turnstile) { $this->turnstile = $turnstile; }
@@ -83,9 +93,9 @@ $fields = [
 	'itemTitle'=>['label'=>'Item Title'], 'itemId'=>['label'=>'Item Identifier'], 'itemURL'=>['label'=>'Item URL']
 ];
 $contactConfig=new ContactConfig(['contact_email'=>['questions@example.org'],'check_security'=>1,'contact_form_elements'=>$fields]);
-function contactRun(array $overrides=[], $method='POST', $loggedIn=false, $turnstile=null) {
+function contactRun(array $overrides=[], $method='POST', $loggedIn=false, $turnstile=null, array $query=[]) {
 	$GLOBALS['sent']=[]; $_REQUEST=['sum'=>'7'];
-	$request=new ContactRequest(['security'=>'7','g-recaptcha-response'=>'synthetic-captcha','name'=>'Synthetic Visitor','email'=>'alice@example.org','message'=>'Synthetic question'],$method,$loggedIn);
+	$request=new ContactRequest(['security'=>'7','g-recaptcha-response'=>'synthetic-captcha','name'=>'Synthetic Visitor','email'=>'alice@example.org','message'=>'Synthetic question'],$method,$loggedIn,$query);
 	$request->params=array_replace($request->params, ['csrfToken'=>tadlGeneratePublicCSRFToken($request, 'contact')], $overrides);
 	$response=new ContactResponse(); $controller=new ContactControllerFixture($request,$response);
 	if ($turnstile) { $controller->setTurnstile($turnstile); }
@@ -137,8 +147,9 @@ contactCheck(!empty($controller->view->vars['errors']['display_errors']['send_er
 // Real verifier/controller, with only the Cloudflare HTTP boundary replaced.
 $mailSuccess=true; $captchaAccepted=false;
 $turnstile=new ContactTurnstileFixture('synthetic-site-key','synthetic-secret-key',['archive.example.org','history.example.org']);
-[$controller,$response,$messages]=contactRun(['security'=>'incorrect','g-recaptcha-response'=>'','cf-turnstile-response'=>'synthetic-token'], 'POST', false, $turnstile);
+[$controller,$response,$messages]=contactRun(['security'=>'incorrect','g-recaptcha-response'=>'','cf-turnstile-response'=>'synthetic-token'], 'POST', false, $turnstile, ['cf-turnstile-response'=>'query-token']);
 contactCheck(count($messages)===1 && $turnstile->calls===1, 'Turnstile must replace both legacy challenges and verify before sending.');
+contactCheck($turnstile->lastToken==='synthetic-token', 'A query parameter must never override the opaque POST token.');
 contactCheck($messages[0]['options']['replyTo']===['alice@example.org'=>'Synthetic Visitor'], 'Turnstile must preserve named Reply-To behavior.');
 foreach ([
 	['status'=>200,'body'=>'{"success":false,"error-codes":["timeout-or-duplicate"]}'],
@@ -162,8 +173,16 @@ foreach (['', ' ', str_repeat('x',2049), [], null] as $token) {
 	$before=$turnstile->calls;
 	contactCheck(!$turnstile->verify($token) && $turnstile->calls===$before, 'Missing or malformed tokens must be rejected without HTTP.');
 }
-[$controller,$response,$messages]=contactRun([], 'POST', false, $turnstile);
-contactCheck(!$messages && !empty($controller->view->vars['errors']['turnstile']), 'Omitting the hidden token must not bypass verification.');
+foreach ([
+	[[], ['cf-turnstile-response'=>'synthetic-token']],
+	[['cf-turnstile-response'=>['synthetic-token']], []],
+	[['cf-turnstile-response'=>['synthetic-token']], ['cf-turnstile-response'=>'synthetic-token']],
+] as [$overrides, $query]) {
+	$before=$turnstile->calls;
+	[$controller,$response,$messages]=contactRun($overrides, 'POST', false, $turnstile, $query);
+	contactCheck(!$messages && $turnstile->calls===$before && !empty($controller->view->vars['errors']['turnstile']), 'Missing or malformed POST tokens must block verification and mail.');
+	contactCheck($controller->rendered===['Contact/form_html.php'] && $controller->view->vars['message']==='Synthetic question', 'A missing or malformed POST token must preserve the form and message for retry.');
+}
 foreach ([['message'=>''],['csrfToken'=>'invalid']] as $overrides) {
 	$before=$turnstile->calls;
 	[$controller,$response,$messages]=contactRun($overrides+['cf-turnstile-response'=>'synthetic-token'], 'POST', false, $turnstile);

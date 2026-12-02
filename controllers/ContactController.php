@@ -118,7 +118,7 @@ class ContactController extends BasePawtucketController {
 			}
 		}
 		if (!$errors && $this->turnstile->enabled() && !$this->request->isLoggedIn()
-			&& !$this->turnstile->verify($this->request->getParameter('cf-turnstile-response', pString))) {
+			&& !$this->turnstile->verify($post['cf-turnstile-response'] ?? null)) {
 			$errors['turnstile'] = true;
 			$errors['display_errors']['turnstile'] = _t('Verification could not be completed. Please try again.');
 		}
